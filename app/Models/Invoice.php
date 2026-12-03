@@ -10,6 +10,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Invoice extends Model {
     use HasFactory;
 
+    public const DEFAULT_BANK_DETAILS = [
+        'bank_name'      => 'Airwallex (UK) Limited',
+        'account_name'   => 'Premium Expert Services Limited',
+        'sort_code'      => '041907',
+        'account_number' => '04425645',
+    ];
+
     protected $fillable = [
         'document_type',
         'document_number',
@@ -73,6 +80,27 @@ class Invoice extends Model {
 
     public function submission(): BelongsTo {
         return $this->belongsTo(Submission::class);
+    }
+
+    /**
+     * Build the default bank details payload for a new document.
+     */
+    public static function defaultBankDetails(?string $paymentReference = null): array {
+        $details = self::DEFAULT_BANK_DETAILS;
+        if ($paymentReference !== null) {
+            $details['payment_reference_format'] = $paymentReference;
+        }
+        return $details;
+    }
+
+    /**
+     * Resolve persisted bank details merged with current company account defaults.
+     */
+    public function resolvedBankDetails(): array {
+        $persisted = is_array($this->bank_details_json) ? $this->bank_details_json : [];
+        $filtered = array_filter($persisted, fn ($value) => $value !== null && $value !== '');
+
+        return array_merge(self::DEFAULT_BANK_DETAILS, $filtered);
     }
 
     /**
